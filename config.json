@@ -1,0 +1,15 @@
+{
+  "authKey": "",
+  "judgeIds": {
+    "global": "1369004764",
+    "indo": "1369004764"
+  },
+  "servers": {
+    "battleList": "https://esportsdata-sg.mobilelegends.com",
+    "liveData": "http://localhost:5001"
+  },
+  "port": 5001,
+  "battleId": "3602880545491431349",
+  "dataId": "1118",
+  "pollInterval": 1
+}

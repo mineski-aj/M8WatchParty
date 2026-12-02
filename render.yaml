@@ -3,15 +3,6 @@ services:
     name: m8-watchparty-live
     runtime: node
     plan: free
-    buildCommand: "true"
-    startCommand: node server.js
-    healthCheckPath: /healthz
-    envVars:
-      - key: UPSTREAM_URL
-        value: https://api.coinlore.net/api/tickers/?start=0&limit=10
-      - key: DATA_PATH
-        value: data
-      - key: DASHBOARD_TITLE
-        value: Crypto Prices (demo)
-      - key: UPSTREAM_API_KEY   # only needed if your API uses a key
-        sync: false             # you enter the value in the Render dashboard
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
