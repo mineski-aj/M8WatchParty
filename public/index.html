@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Dashboard</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2026; --muted:#6b7280; --line:#e5e7eb; --accent:#3b6ef5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#101318; --card:#181c23; --text:#e6e8eb; --muted:#8b94a1; --line:#262c36; --accent:#6f95ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:24px 16px 48px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:16px; }
+  h1 { font-size:22px; margin:0; }
+  #status { color:var(--muted); font-size:13px; }
+  #status.err { color:#d93025; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .controls { display:flex; gap:8px; align-items:center; margin-bottom:12px; font-size:13px; color:var(--muted); }
+  select, button { font:inherit; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); }
+  button { cursor:pointer; }
+  .bar { display:grid; grid-template-columns:minmax(80px,160px) 1fr auto; gap:10px; align-items:center; margin:6px 0; font-size:13px; }
+  .bar .label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar .track { background:var(--line); border-radius:4px; height:14px; overflow:hidden; }
+  .bar .fill { background:var(--accent); height:100%; }
+  .bar .val { font-variant-numeric:tabular-nums; color:var(--muted); }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">API Dashboard</h1>
+    <span id="status">Loading…</span>
+  </header>
+
+  <section class="card" id="chartCard" hidden>
+    <div class="controls">
+      <label>Label <select id="labelCol"></select></label>
+      <label>Value <select id="valueCol"></select></label>
+      <button id="refresh">Refresh</button>
+    </div>
+    <div id="chart"></div>
+  </section>
+
+  <section class="card scroll"><table id="table"></table></section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let rows = [];
+
+const fmt = (v) => typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 4 }) : (v ?? "");
+const isNum = (v) => v !== "" && v != null && !isNaN(Number(v));
+
+function normalize(data) {
+  if (Array.isArray(data)) return data.map((r) => (r && typeof r === "object" ? r : { value: r }));
+  if (data && typeof data === "object") return Object.entries(data).map(([key, value]) => ({ key, value: typeof value === "object" ? JSON.stringify(value) : value }));
+  return [];
+}
+
+function renderTable(cols) {
+  const t = $("table");
+  t.innerHTML = "";
+  const head = t.createTHead().insertRow();
+  cols.forEach((c) => { const th = document.createElement("th"); th.textContent = c; head.appendChild(th); });
+  const body = t.createTBody();
+  rows.forEach((r) => {
+    const tr = body.insertRow();
+    cols.forEach((c) => {
+      const td = tr.insertCell();
+      const v = r[c];
+      td.textContent = typeof v === "object" && v !== null ? JSON.stringify(v) : fmt(isNum(v) && typeof v !== "string" ? v : v);
+      if (typeof v === "number") td.className = "num";
+    });
+  });
+}
+
+function renderChart() {
+  const lc = $("labelCol").value, vc = $("valueCol").value;
+  const el = $("chart");
+  el.innerHTML = "";
+  const pts = rows.map((r) => ({ l: String(r[lc] ?? ""), v: Number(r[vc]) })).filter((p) => isFinite(p.v));
+  const max = Math.max(...pts.map((p) => Math.abs(p.v)), 1e-9);
+  pts.forEach((p) => {
+    const d = document.createElement("div");
+    d.className = "bar";
+    d.innerHTML = `<span class="label"></span><div class="track"><div class="fill" style="width:${(Math.abs(p.v) / max) * 100}%"></div></div><span class="val"></span>`;
+    d.querySelector(".label").textContent = p.l;
+    d.querySelector(".val").textContent = fmt(p.v);
+    el.appendChild(d);
+  });
+}
+
+function setupControls(cols) {
+  const numCols = cols.filter((c) => rows.some((r) => isNum(r[c]) && typeof r[c] !== "boolean"));
+  const prevL = $("labelCol").value, prevV = $("valueCol").value;
+  $("labelCol").innerHTML = cols.map((c) => `<option>${c}</option>`).join("");
+  $("valueCol").innerHTML = numCols.map((c) => `<option>${c}</option>`).join("");
+  if (cols.includes(prevL)) $("labelCol").value = prevL;
+  if (numCols.includes(prevV)) $("valueCol").value = prevV;
+  $("chartCard").hidden = numCols.length === 0;
+  if (numCols.length) renderChart();
+}
+
+async function load() {
+  const s = $("status");
+  try {
+    const res = await fetch("/api/data");
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || res.status);
+    rows = normalize(j.data);
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    renderTable(cols);
+    setupControls(cols);
+    s.className = "";
+    s.textContent = `${rows.length} rows · updated ${new Date(j.fetchedAt).toLocaleTimeString()}${j.stale ? " (stale)" : ""}`;
+  } catch (e) {
+    s.className = "err";
+    s.textContent = "Error: " + e.message;
+  }
+}
+
+$("labelCol").onchange = $("valueCol").onchange = renderChart;
+$("refresh").onclick = load;
+fetch("/api/config").then((r) => r.json()).then((c) => { $("title").textContent = c.title; document.title = c.title; });
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
