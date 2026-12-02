@@ -644,16 +644,13 @@
   <div id="errorBar" class="error-bar" style="display:none"></div>
 
   <div class="controls">
-    <button class="btn btn-primary" id="refreshBtn" onclick="doRefresh()">
-      <svg id="refreshIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-      Refresh
-    </button>
     <button class="btn btn-secondary" onclick="loadScoreboard()">Scoreboard</button>
     <button class="btn btn-secondary" onclick="loadEvents()">Events</button>
     <div class="auto-label" id="autoLabel"></div>
     <select id="autoInterval" onchange="setAutoRefresh()">
       <option value="0">Auto: Off</option>
       <option value="1">Every 1s</option>
+      <option value="2" selected>Every 2s</option>
       <option value="15">Every 15s</option>
       <option value="30">Every 30s</option>
       <option value="60">Every 60s</option>
@@ -689,7 +686,7 @@
 
   <div id="winnerBanner" style="display:none"></div>
   <div id="teamsGrid" class="teams-grid" style="display:none"></div>
-  <div id="statePlaceholder" class="state-bar">Hit <strong>Refresh</strong> to load the latest match data.</div>
+  <div id="statePlaceholder" class="state-bar">Waiting for match data…</div>
 
   <!-- ── EVENTS LOG ── -->
   <div class="events-section">
@@ -789,37 +786,8 @@ function heroImgHtml(heroId) {
 
 // ── Refresh & Scoreboard ──────────────────────────────────────────────────────
 
-async function doRefresh() {
-  const btn = document.getElementById('refreshBtn');
-  const icon = document.getElementById('refreshIcon');
-  btn.disabled = true;
-  icon.classList.add('spin');
-  setStatus('loading');
-
-  try {
-    const r = await fetch(`${API}/api/refresh`);
-    const json = await r.json();
-    if (json.success) {
-      const id = json.data?.battleId || json.battleId || '—';
-      const el = document.getElementById('battleIdDisplay');
-      el.textContent = id;
-      el.className = 'battle-id';
-      document.getElementById('lastRefresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
-      setStatus('live');
-      await loadScoreboard();
-      await loadEvents();
-    } else {
-      showError(json.error || 'Refresh failed');
-      setStatus('error');
-    }
-  } catch(e) {
-    showError('Cannot reach server at ' + API);
-    setStatus('error');
-  }
-
-  btn.disabled = false;
-  icon.classList.remove('spin');
-}
+// The match is switched server-side via GET /api/debug/playing (no button here).
+// The page just keeps polling the scoreboard (see Auto-Refresh below).
 
 async function loadScoreboard() {
   try {
@@ -827,6 +795,10 @@ async function loadScoreboard() {
     const json = await r.json();
     if (!json.success) { showError(json.error); return; }
     currentData = json.data;
+    const idEl = document.getElementById('battleIdDisplay');
+    idEl.textContent = json.battleId || '—';
+    idEl.className = 'battle-id';
+    document.getElementById('lastRefresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
     renderScoreboard(json.data, json.battleId);
     setStatus('live');
   } catch(e) {
@@ -1021,9 +993,11 @@ function setAutoRefresh() {
   autoTimer = null;
   const label = document.getElementById('autoLabel');
   if (val > 0) {
+    let busy = false; // skip a tick if the previous one hasn't finished
     autoTimer = setInterval(async () => {
-      await loadScoreboard();
-      await loadEvents();
+      if (busy) return;
+      busy = true;
+      try { await loadScoreboard(); await loadEvents(); } finally { busy = false; }
     }, val * 1000);
     label.textContent = `Auto-refreshing every ${val}s`;
   } else {
@@ -1034,6 +1008,9 @@ function setAutoRefresh() {
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 loadHeroNames();
+loadScoreboard();
+loadEvents();
+setAutoRefresh(); // defaults to every 2s
 </script>
 </body>
 </html>

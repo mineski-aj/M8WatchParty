@@ -542,6 +542,107 @@ app.get('/api/debug', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/debug/playing
+ * Proof-of-concept: scan matches from the last 24h and load one that is in the
+ * PLAYING phase and has only just started (smallest in-game clock > 0).
+ *   ?battleid=123  force a specific battle instead of scanning
+ *   ?limit=30      how many recent battles to scan (default 30)
+ *   ?dry=1         only report candidates, don't switch the dashboard
+ * In-memory only — config.json is not touched. /api/refresh restores the judge game.
+ */
+app.get('/api/debug/playing', async (req, res) => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const unwrap = raw => raw?.data?.data || raw?.data || raw;
+  const limit = Math.min(Number(req.query.limit) || 30, 100);
+  try {
+    if (pollAbortController) pollAbortController.abort();
+    if (cache.pollTimer) { clearInterval(cache.pollTimer); cache.pollTimer = null; }
+    await sleep(1000);
+
+    let chosen = null;
+    const scanned = [];
+
+    if (req.query.battleid) {
+      chosen = { battleId: String(req.query.battleid) };
+    } else {
+      const pad = n => String(n).padStart(2, '0');
+      const past = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const datetime = `${past.getUTCFullYear()}-${pad(past.getUTCMonth() + 1)}-${pad(past.getUTCDate())} ${pad(past.getUTCHours())}:${pad(past.getUTCMinutes())}:${pad(past.getUTCSeconds())}`;
+
+      let listData;
+      for (let attempt = 1; attempt <= 6; attempt++) {
+        listData = await fetchBattleListByDatetime(datetime);
+        if (listData?.code !== 10012) break;
+        await sleep(1500);
+      }
+      if (listData?.code !== 0) {
+        return res.status(502).json({ success: false, error: `Upstream error: ${listData?.message} (code ${listData?.code})` });
+      }
+      const list = (listData?.result || listData?.data?.result || []).slice(0, Math.max(limit * 4, 100));
+
+      const seen = new Set();
+      for (const item of list) {
+        const battleId = String(item.battleid);
+        if (seen.has(battleId)) continue; // the list repeats a battle once per report
+        seen.add(battleId);
+        let battle = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            const raw = await fetchBattleData(battleId, CONFIG.dataId);
+            if (raw?.code === 10012) { await sleep(1500); continue; }
+            battle = unwrap(raw);
+          } catch (e) { /* skip unreachable battle */ }
+          break;
+        }
+        if (!battle || !battle.battleid) continue;
+        const info = {
+          battleId,
+          reporttime: item.reporttime,
+          state: battle.state,
+          gameTime: Number(battle.game_time) || 0,
+          winCamp: battle.win_camp,
+        };
+        scanned.push(info);
+        if (scanned.length >= limit) break;
+        await sleep(250); // stay under the upstream rate limit
+      }
+
+      // "Playing" = past draft, no winner yet, clock running. Prefer the one that just started.
+      const playing = scanned
+        .filter(s => s.state === 'play' && s.gameTime > 0 && !s.winCamp)
+        .sort((a, b) => a.gameTime - b.gameTime);
+      chosen = playing[0] || null;
+
+      if (!chosen) {
+        return res.status(404).json({
+          success: false,
+          error: 'No match in the playing phase found in the scanned battles.',
+          scannedCount: scanned.length,
+          scanned,
+        });
+      }
+    }
+
+    if (req.query.dry) {
+      return ok(res, { wouldLoad: chosen, scannedCount: scanned.length, scanned });
+    }
+
+    CONFIG.battleId = chosen.battleId; // in-memory only
+    cache.scoreboard = null;
+    cache.battleData = null;
+    cache.lastUpdated = null;
+    cache.isDebug = true;
+    prevPlayerState = {};
+    resetTimer();
+    startPolling(CONFIG.pollInterval || 10);
+
+    ok(res, { loaded: chosen, scannedCount: scanned.length, message: 'Playing-phase debug match loaded. Call /api/refresh to restore the judge game.' });
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
 app.get('/api/battles', async (req, res) => {
   const judgeId = getJudgeId(req);
   try {
