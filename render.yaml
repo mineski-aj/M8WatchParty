@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: api-proxy-dashboard
+    name: m8-watchparty-live
     runtime: node
     plan: free
     buildCommand: "true"
