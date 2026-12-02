@@ -11,7 +11,7 @@ app.use(express.json());
 
 // ─── NEW: Serve static files in this folder (makes dashboard.html accessible) ───
 // Only expose the dashboards and image/data folders — never config.json or source files.
-['dashboard.html', 'apidashboard.html'].forEach(f =>
+['dashboard.html', 'apidashboard.html', 'live.html'].forEach(f =>
   app.get('/' + f, (req, res) => res.sendFile(path.join(__dirname, f))));
 ['item', 'square', 'heroname'].forEach(d =>
   app.use('/' + d, express.static(path.join(__dirname, d))));
@@ -641,6 +641,78 @@ app.get('/api/debug/playing', async (req, res) => {
   } catch (e) {
     fail(res, e);
   }
+});
+
+// ─── VENUE (WATCH PARTY) STATS ────────────────────────────────────────────────
+// Upstream: GET /venue/getstat?venue_id=..&authkey=..  — max 1 request / 2 seconds.
+// One background loop walks the tracked venues, so viewers never add upstream calls.
+const VENUE_GAP_MS = 2200;
+const VENUE_FIELDS = ['check_in_count', 'battle_count', 'win_count', 'team_battle_count', 'gold_count', 'hero_damage_count', 'follow_count'];
+const venueState = {
+  ids: new Set((process.env.VENUE_IDS || '').split(',').map(s => s.trim()).filter(Boolean)),
+  data: {},
+};
+
+async function fetchVenueStat(id) {
+  const url = `${CONFIG.servers.battleList}/venue/getstat?venue_id=${encodeURIComponent(id)}&authkey=${CONFIG.authKey}`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data } = await axios.get(url, { timeout: 8000 });
+    if (data?.code === 10012 && attempt === 0) { await new Promise(r => setTimeout(r, 2500)); continue; }
+    return data;
+  }
+}
+
+async function venueLoop() {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  for (;;) {
+    const ids = [...venueState.ids];
+    if (!ids.length) { await sleep(VENUE_GAP_MS); continue; }
+    for (const id of ids) {
+      try {
+        const raw = await fetchVenueStat(id);
+        venueState.data[id] = {
+          fetchedAt: new Date().toISOString(),
+          code: raw?.code,
+          message: raw?.message,
+          result: raw?.code === 0 ? raw.result : null,
+        };
+      } catch (e) {
+        venueState.data[id] = { fetchedAt: new Date().toISOString(), code: -1, message: e.message, result: null };
+      }
+      await sleep(VENUE_GAP_MS);
+    }
+  }
+}
+
+/**
+ * GET /api/venues            cached stats for all tracked venues + summed totals
+ * GET /api/venues?ids=1,2,3  also start tracking those venue ids (in memory)
+ * Or set VENUE_IDS=1,2,3 as an environment variable.
+ */
+app.get('/api/venues', (req, res) => {
+  if (req.query.ids) {
+    String(req.query.ids).split(',').map(s => s.trim()).filter(s => /^\d{1,12}$/.test(s))
+      .forEach(id => { if (venueState.ids.size < 50) venueState.ids.add(id); });
+  }
+  const venues = [...venueState.ids].map(id => ({ venueId: id, ...(venueState.data[id] || { pending: true }) }));
+  const totals = { total: {}, day: {} };
+  for (const scope of ['total', 'day']) {
+    for (const f of VENUE_FIELDS) {
+      totals[scope][f] = venues.reduce((sum, v) => sum + (Number(v.result?.[scope]?.[f]) || 0), 0);
+    }
+  }
+  res.json({
+    success: true,
+    venueCount: venues.length,
+    okCount: venues.filter(v => v.result).length,
+    totals,
+    venues,
+  });
+});
+
+// Raw passthrough for one venue — handy for testing an id / the authkey.
+app.get('/api/venue/:id', async (req, res) => {
+  try { res.json(await fetchVenueStat(req.params.id)); } catch (e) { fail(res, e); }
 });
 
 app.get('/api/battles', async (req, res) => {
@@ -1628,6 +1700,8 @@ async function startServer() {
     console.error('❌ Could not fetch remote auth key. Shutting down.');
     process.exit(1);
   }
+
+  venueLoop();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`\n🎮 MLBB Proxy Server running on http://localhost:${PORT}`);

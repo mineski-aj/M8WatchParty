@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M8 Home Stadium — Live</title>
+<style>
+  :root { --bg:#0b0e14; --card:#121722; --line:#1f2733; --text:#e8ecf2; --muted:#7d8899; --accent:#4cc2ff; --gold:#f5c542; --green:#3ddc84; --red:#ff5d6c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,sans-serif; }
+  main { max-width:1400px; margin:0 auto; padding:24px 20px 40px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:22px; }
+  .logo { font-size:26px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+  .logo span { color:var(--accent); }
+  #status { color:var(--muted); font-size:14px; display:flex; align-items:center; gap:8px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); }
+  .dot.live { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .dot.err { background:var(--red); }
+  h2 { font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:26px 0 10px; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+  .kpi .label { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.1em; }
+  .kpi .value { font-size:44px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:4px; }
+  .kpi .sub { color:var(--muted); font-size:13px; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .kpi.hero .value { color:var(--accent); font-size:60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:15px; }
+  th, td { padding:11px 14px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+  tr:last-child td { border-bottom:none; }
+  .err-cell { color:var(--red); text-align:left; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:var(--line); color:var(--muted); }
+  .pill.on { background:rgba(61,220,132,.15); color:var(--green); }
+  #notice { background:var(--card); border:1px dashed var(--line); border-radius:12px; padding:22px; color:var(--muted); display:none; }
+  #notice code { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">M8 Home <span>Stadium</span> · Live</div>
+    <div id="status"><span class="dot" id="dot"></span><span id="statusText">Connecting…</span></div>
+  </header>
+
+  <div id="notice"></div>
+
+  <div id="content" style="display:none">
+    <h2>All watch parties · cumulative</h2>
+    <div class="grid" id="totals"></div>
+
+    <h2>Today</h2>
+    <div class="grid" id="today"></div>
+
+    <h2>By venue</h2>
+    <div class="card"><table id="venues"></table></div>
+  </div>
+</main>
+
+<script>
+const REFRESH_MS = 3000; // upstream allows 1 request / 2s; the server caches, so this is safe
+const LABELS = {
+  check_in_count: 'Check-ins', battle_count: 'Battles', win_count: 'Wins',
+  team_battle_count: 'Team battles', gold_count: 'Gold', hero_damage_count: 'Hero damage', follow_count: 'Follows',
+};
+const FIELDS = Object.keys(LABELS);
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString();
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Optional ?ids=1,2,3 on this page is forwarded to the server (starts tracking those venues).
+const ids = new URLSearchParams(location.search).get('ids');
+const url = '/api/venues' + (ids ? '?ids=' + encodeURIComponent(ids) : '');
+
+const shown = {}; // last displayed value per tile, for the count-up animation
+function tween(el, key, to) {
+  const from = shown[key] ?? 0;
+  shown[key] = to;
+  if (from === to) { el.textContent = fmt(to); return; }
+  const start = performance.now(), dur = 700;
+  (function step(now) {
+    const t = Math.min((now - start) / dur, 1);
+    el.textContent = fmt(Math.round(from + (to - from) * t));
+    if (t < 1) requestAnimationFrame(step);
+  })(start);
+}
+
+function buildTiles(container, scope, data, heroField) {
+  if (!container.children.length) {
+    container.innerHTML = FIELDS.map((f) =>
+      `<div class="kpi${f === heroField && scope === 'total' ? ' hero' : ''}"><div class="label">${LABELS[f]}</div><div class="value" id="${scope}-${f}">0</div></div>`
+    ).join('');
+  }
+  FIELDS.forEach((f) => tween($(`${scope}-${f}`), `${scope}-${f}`, data[f]));
+}
+
+function renderVenues(venues) {
+  const head = `<tr><th>Venue</th><th>Status</th>${FIELDS.map((f) => `<th>${LABELS[f]}</th>`).join('')}</tr>`;
+  const rows = venues.map((v) => {
+    if (!v.result) {
+      const msg = v.pending ? 'Waiting for first reading…' : `Error ${v.code}: ${v.message}`;
+      return `<tr><td>${esc(v.venueId)}</td><td class="err-cell" colspan="${FIELDS.length + 1}">${esc(msg)}</td></tr>`;
+    }
+    const on = v.result.venue_status === 1;
+    return `<tr><td>${esc(v.venueId)}</td><td><span class="pill${on ? ' on' : ''}">${on ? 'Active' : 'Status ' + esc(v.result.venue_status)}</span></td>` +
+      FIELDS.map((f) => `<td>${fmt(v.result.total?.[f])}</td>`).join('') + '</tr>';
+  }).join('');
+  $('venues').innerHTML = head + rows;
+}
+
+async function load() {
+  try {
+    const r = await fetch(url);
+    const j = await r.json();
+    if (!j.venueCount) {
+      $('content').style.display = 'none';
+      $('notice').style.display = 'block';
+      $('notice').innerHTML = 'No venues are being tracked yet. Add venue ids to the address, e.g. <code>/live.html?ids=12345,67890</code>, or set the <code>VENUE_IDS</code> environment variable in Render.';
+      $('dot').className = 'dot';
+      $('statusText').textContent = 'No venues';
+      return;
+    }
+    $('notice').style.display = 'none';
+    $('content').style.display = 'block';
+    buildTiles($('totals'), 'total', j.totals.total, 'check_in_count');
+    buildTiles($('today'), 'day', j.totals.day);
+    renderVenues(j.venues);
+    const ok = j.okCount > 0;
+    $('dot').className = 'dot ' + (ok ? 'live' : 'err');
+    $('statusText').textContent = `${j.okCount}/${j.venueCount} venues reporting · ${new Date().toLocaleTimeString()}`;
+  } catch (e) {
+    $('dot').className = 'dot err';
+    $('statusText').textContent = 'Cannot reach server';
+  }
+}
+
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
