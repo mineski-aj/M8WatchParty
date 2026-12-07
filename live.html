@@ -127,7 +127,9 @@ async function load() {
     renderVenues(j.venues);
     const ok = j.okCount > 0;
     $('dot').className = 'dot ' + (ok ? 'live' : 'err');
-    $('statusText').textContent = `${j.okCount}/${j.venueCount} venues reporting · ${new Date().toLocaleTimeString()}`;
+    const idList = j.venues.map((v) => v.venueId);
+    const idLabel = idList.length <= 3 ? idList.join(', ') : `${idList.slice(0, 3).join(', ')} +${idList.length - 3} more`;
+    $('statusText').textContent = `Venue ${idLabel} · ${j.okCount}/${j.venueCount} reporting · ${new Date().toLocaleTimeString()}`;
   } catch (e) {
     $('dot').className = 'dot err';
     $('statusText').textContent = 'Cannot reach server';
