@@ -654,7 +654,10 @@ const venueState = {
 };
 
 async function fetchVenueStat(id) {
-  const url = `${CONFIG.servers.battleList}/venue/getstat?venue_id=${encodeURIComponent(id)}&authkey=${CONFIG.authKey}`;
+  // VENUE_BASE_URL / VENUE_AUTHKEY let you point at a test server (e.g. http://host:18400, key "devel_test").
+  const base = (process.env.VENUE_BASE_URL || CONFIG.servers.battleList).replace(/\/+$/, '');
+  const key = process.env.VENUE_AUTHKEY || CONFIG.authKey;
+  const url = `${base}/venue/getstat?venue_id=${encodeURIComponent(id)}&authkey=${encodeURIComponent(key)}`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data } = await axios.get(url, { timeout: 8000 });
     if (data?.code === 10012 && attempt === 0) { await new Promise(r => setTimeout(r, 2500)); continue; }
