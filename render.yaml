@@ -3,6 +3,7 @@ services:
     name: m8-watchparty-live
     runtime: node
     plan: free
+    region: singapore
     buildCommand: npm install --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
