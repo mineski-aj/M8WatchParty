@@ -8,7 +8,7 @@
     "battleList": "https://esportsdata-sg.mobilelegends.com",
     "liveData": "http://localhost:5001"
   },
-  "port": 5001,
+  "port": 3003,
   "battleId": "3602880545491431349",
   "dataId": "1118",
   "pollInterval": 1

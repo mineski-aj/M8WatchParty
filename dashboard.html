@@ -1,1016 +1,117 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>M8 Home Stadium</title>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M8 Home Stadium — Control</title>
 <style>
-  :root {
-    --bg: #060810;
-    --panel: #0d1120;
-    --panel2: #101525;
-    --border: #1e2d4a;
-    --accent: #00c8ff;
-    --accent2: #ff4d6d;
-    --gold: #ffc94d;
-    --green: #00e676;
-    --text: #c8d8f0;
-    --muted: #4a6080;
-    --camp1: #4fc3f7;
-    --camp2: #ff7043;
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 16px;
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background:
-      radial-gradient(ellipse 80% 40% at 20% 0%, rgba(0,200,255,0.04) 0%, transparent 60%),
-      radial-gradient(ellipse 60% 30% at 80% 100%, rgba(255,77,109,0.04) 0%, transparent 60%);
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .grid-bg {
-    position: fixed;
-    inset: 0;
-    background-image:
-      linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .wrap {
-    position: relative;
-    z-index: 1;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 20px 16px 32px;
-  }
-
-  /* ── HEADER ── */
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .logo {
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    color: var(--accent);
-    text-shadow: 0 0 20px rgba(0,200,255,0.4);
-  }
-  .logo span { color: var(--text); }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .status-dot {
-    width: 9px; height: 9px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: all 0.3s;
-  }
-  .status-dot.live {
-    background: var(--green);
-    box-shadow: 0 0 10px var(--green);
-    animation: pulse 2s infinite;
-  }
-  .status-dot.error { background: var(--accent2); }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
-  }
-
-  /* ── BATTLE BAR ── */
-  .battle-bar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px 18px;
-    margin-bottom: 16px;
-  }
-
-  .battle-label {
-    font-size: 11px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-
-  .battle-id {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 15px;
-    color: var(--gold);
-    letter-spacing: 1px;
-    flex: 1;
-  }
-  .battle-id.empty { color: var(--muted); font-style: italic; font-size: 13px; }
-
-  .last-refresh {
-    font-size: 11px;
-    color: var(--muted);
-    font-family: 'Share Tech Mono', monospace;
-    white-space: nowrap;
-  }
-
-  /* ── BUTTONS ── */
-  .btn {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    border: none;
-    border-radius: 6px;
-    padding: 11px 22px;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .btn-primary { background: var(--accent); color: #000; }
-  .btn-primary:hover { background: #33d4ff; transform: translateY(-1px); }
-  .btn-primary:active { transform: translateY(0); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-
-  .btn-secondary {
-    background: transparent;
-    color: var(--text);
-    border: 1px solid var(--border);
-  }
-  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
-
-  .spin { animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* ── CONTROLS ── */
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-  }
-
-  .auto-label {
-    font-size: 12px;
-    color: var(--muted);
-    letter-spacing: 1px;
-    margin-left: auto;
-  }
-
-  select {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    color: var(--text);
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 14px;
-    padding: 10px 14px;
-    border-radius: 6px;
-    cursor: pointer;
-    min-height: 44px;
-  }
-  select:focus { outline: none; border-color: var(--accent); }
-
-  /* ── MATCH INFO ── */
-  .match-info {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-
-  .info-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px 16px;
-  }
-  .info-card .label {
-    font-size: 10px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 5px;
-  }
-  .info-card .value {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--text);
-  }
-  .info-card .value.accent { color: var(--accent); }
-  .info-card .value.gold { color: var(--gold); }
-  .info-card .value.green { color: var(--green); }
-
-  /* ── WINNER BANNER ── */
-  .winner-banner {
-    text-align: center;
-    padding: 11px;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    border-radius: 6px;
-    margin-bottom: 14px;
-  }
-  .winner-banner.camp1 { background: rgba(79,195,247,0.1); color: var(--camp1); border: 1px solid rgba(79,195,247,0.3); }
-  .winner-banner.camp2 { background: rgba(255,112,67,0.1); color: var(--camp2); border: 1px solid rgba(255,112,67,0.3); }
-
-  /* ── TEAMS GRID ── */
-  .teams-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    margin-bottom: 16px;
-  }
-
-  @media (max-width: 820px) {
-    .teams-grid { grid-template-columns: 1fr; }
-  }
-
-  .team-panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
-  .team-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border);
-  }
-  .team-header.camp1 { border-top: 3px solid var(--camp1); }
-  .team-header.camp2 { border-top: 3px solid var(--camp2); }
-
-  .team-name { font-size: 17px; font-weight: 700; letter-spacing: 1px; }
-  .camp1 .team-name { color: var(--camp1); }
-  .camp2 .team-name { color: var(--camp2); }
-
-  .team-score {
-    font-size: 30px;
-    font-weight: 700;
-    font-family: 'Share Tech Mono', monospace;
-  }
-  .camp1 .team-score { color: var(--camp1); }
-  .camp2 .team-score { color: var(--camp2); }
-
-  .team-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--border);
-    background: rgba(255,255,255,0.02);
-  }
-  .team-stat { font-size: 13px; color: var(--muted); }
-  .team-stat span { color: var(--text); font-weight: 600; }
-
-  /* ── PLAYER TABLE ── */
-  .player-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  .player-table th {
-    font-size: 10px;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: var(--muted);
-    padding: 7px 10px;
-    text-align: right;
-    font-weight: 600;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  .player-table th:first-child { text-align: left; }
-
-  .player-table td {
-    padding: 8px 10px;
-    text-align: right;
-    font-size: 14px;
-    vertical-align: top;
-    border-bottom: 1px solid rgba(30,45,74,0.5);
-  }
-  .player-table td:first-child { text-align: left; }
-  .player-table tr:last-child td { border-bottom: none; }
-  .player-table tr:hover td { background: rgba(0,200,255,0.025); }
-
-  /* ── PLAYER CELL ── */
-  .player-cell {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-  }
-
-  .hero-img {
-    width: 42px;
-    height: 42px;
-    border-radius: 5px;
-    object-fit: cover;
-    border: 1px solid rgba(255,255,255,0.1);
-    flex-shrink: 0;
-    background: var(--panel2);
-  }
-
-  .player-details { flex: 1; min-width: 0; }
-
-  .player-name-row {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .player-name {
-    font-weight: 700;
-    font-size: 14px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .dead-badge {
-    display: inline-block;
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    background: var(--accent2);
-    flex-shrink: 0;
-  }
-  .alive-badge {
-    display: inline-block;
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    background: var(--green);
-    flex-shrink: 0;
-  }
-
-  .player-sub {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 1px;
-  }
-
-  /* ── ITEM SLOTS ── */
-  .item-row {
-    display: flex;
-    gap: 3px;
-    margin-top: 5px;
-    flex-wrap: nowrap;
-  }
-
-  .item-slot {
-    width: 24px;
-    height: 24px;
-    border-radius: 3px;
-    background: rgba(0,0,0,0.35);
-    border: 1px solid rgba(255,255,255,0.07);
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-
-  .item-slot img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .item-slot.empty { background: rgba(0,0,0,0.2); }
-
-  /* ── KDA / VALUES ── */
-  .kda { font-family: 'Share Tech Mono', monospace; font-size: 13px; white-space: nowrap; }
-  .kda .k { color: var(--green); }
-  .kda .d { color: var(--accent2); }
-  .kda .a { color: var(--gold); }
-
-  .gold-val { color: var(--gold); font-family: 'Share Tech Mono', monospace; font-size: 13px; }
-  .dmg-val  { color: #d0d0d0; font-family: 'Share Tech Mono', monospace; font-size: 12px; }
-
-  /* ── ERROR / STATE ── */
-  .error-bar {
-    background: rgba(255,77,109,0.08);
-    border: 1px solid rgba(255,77,109,0.3);
-    border-radius: 6px;
-    padding: 13px 18px;
-    color: var(--accent2);
-    font-size: 13px;
-    margin-bottom: 14px;
-    font-family: 'Share Tech Mono', monospace;
-  }
-
-  .state-bar {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 40px;
-    text-align: center;
-    color: var(--muted);
-    font-size: 15px;
-    letter-spacing: 1px;
-  }
-
-  /* ── EVENTS SECTION ── */
-  .events-section {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-    margin-top: 16px;
-  }
-
-  .events-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border);
-    background: rgba(0,200,255,0.03);
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .events-title {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--accent);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .events-count {
-    font-size: 11px;
-    color: var(--muted);
-    font-family: 'Share Tech Mono', monospace;
-  }
-
-  .event-filters {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .filter-btn {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 5px 12px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    transition: all 0.15s;
-    min-height: 32px;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #000; }
-  .filter-btn.active-kill { background: var(--green); border-color: var(--green); color: #000; }
-  .filter-btn.active-death { background: var(--accent2); border-color: var(--accent2); color: #fff; }
-  .filter-btn.active-item { background: var(--gold); border-color: var(--gold); color: #000; }
-  .filter-btn.active-level { background: #b39ddb; border-color: #b39ddb; color: #000; }
-
-  .events-log {
-    height: 340px;
-    overflow-y: auto;
-    padding: 8px;
-    scroll-behavior: smooth;
-  }
-
-  .events-log::-webkit-scrollbar { width: 4px; }
-  .events-log::-webkit-scrollbar-track { background: transparent; }
-  .events-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-
-  .event-entry {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    border-radius: 5px;
-    margin-bottom: 3px;
-    border-left: 3px solid transparent;
-    transition: background 0.15s;
-    font-size: 13px;
-  }
-  .event-entry:hover { background: rgba(255,255,255,0.04); }
-  .event-entry.camp1 { border-left-color: var(--camp1); }
-  .event-entry.camp2 { border-left-color: var(--camp2); }
-  .event-entry.type-kill    { background: rgba(0,230,118,0.05); }
-  .event-entry.type-death   { background: rgba(255,77,109,0.05); }
-
-  .event-time {
-    font-family: 'Share Tech Mono', monospace;
-    color: var(--muted);
-    font-size: 11px;
-    min-width: 38px;
-    flex-shrink: 0;
-  }
-
-  .event-type-badge {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    padding: 2px 7px;
-    border-radius: 3px;
-    flex-shrink: 0;
-    min-width: 48px;
-    text-align: center;
-  }
-  .badge-kill    { background: rgba(0,230,118,0.15); color: var(--green); }
-  .badge-death   { background: rgba(255,77,109,0.15); color: var(--accent2); }
-  .badge-item    { background: rgba(255,201,77,0.15); color: var(--gold); }
-  .badge-level   { background: rgba(179,157,219,0.15); color: #b39ddb; }
-
-  .event-team {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    min-width: 40px;
-    flex-shrink: 0;
-  }
-  .event-team.camp1 { color: var(--camp1); }
-  .event-team.camp2 { color: var(--camp2); }
-
-  .event-player {
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100px;
-    flex-shrink: 0;
-  }
-
-  .event-desc {
-    color: var(--muted);
-    font-size: 12px;
-    flex: 1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .event-item-img {
-    width: 22px;
-    height: 22px;
-    border-radius: 3px;
-    object-fit: cover;
-    flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,0.1);
-    background: var(--panel2);
-  }
-
-  .events-empty {
-    text-align: center;
-    color: var(--muted);
-    padding: 40px 20px;
-    font-size: 13px;
-    letter-spacing: 1px;
-  }
-
-  /* ── RESPONSIVE ── */
-  @media (max-width: 600px) {
-    .col-dmg { display: none; }
-    .hero-img { width: 36px; height: 36px; }
-    .item-slot { width: 20px; height: 20px; }
-    .player-name { font-size: 13px; }
-  }
-
-  @media (max-width: 480px) {
-    .battle-bar { flex-wrap: wrap; }
-    .auto-label { display: none; }
-  }
+  :root { --bg:#0b0e14; --card:#121722; --line:#1f2733; --text:#e8ecf2; --muted:#7d8899; --accent:#4cc2ff; --green:#3ddc84; --red:#ff5d6c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:24px 20px 40px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:22px; }
+  .logo { font-size:24px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+  .logo span { color:var(--accent); }
+  a.btn, button { background:var(--accent); color:#04121c; border:0; border-radius:8px; padding:10px 18px; font:600 15px system-ui; cursor:pointer; text-decoration:none; display:inline-block; }
+  a.btn.ghost, button.ghost { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:18px; }
+  h2 { font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:0 0 14px; font-weight:600; }
+  label { display:block; font-size:13px; color:var(--muted); margin:14px 0 5px; }
+  label:first-of-type { margin-top:0; }
+  input, textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:15px ui-monospace,Menlo,monospace; }
+  input:focus, textarea:focus { outline:1px solid var(--accent); }
+  .hint { font-size:12px; color:var(--muted); margin-top:4px; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:18px; flex-wrap:wrap; }
+  #msg { font-size:14px; }
+  #msg.ok { color:var(--green); } #msg.err { color:var(--red); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { padding:9px 10px; text-align:left; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+  tr:last-child td { border-bottom:none; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:var(--line); color:var(--muted); }
+  .pill.on { background:rgba(61,220,132,.15); color:var(--green); }
+  .pill.bad { background:rgba(255,93,108,.15); color:var(--red); }
+  .empty { color:var(--muted); font-size:14px; }
 </style>
 </head>
 <body>
-<div class="grid-bg"></div>
-<div class="wrap">
-
+<main>
   <header>
-    <div class="logo">M8 Home <span>Stadium</span></div>
-    <div class="header-right">
-      <div class="status-dot" id="statusDot"></div>
-      <span id="statusText" style="font-size:12px;letter-spacing:1px;color:var(--muted)">IDLE</span>
-    </div>
+    <div class="logo">M8 Home <span>Stadium</span> · Control</div>
+    <a class="btn ghost" href="/live.html" target="_blank">Open live page ↗</a>
   </header>
 
-  <div class="battle-bar">
-    <div class="battle-label">Battle ID</div>
-    <div class="battle-id empty" id="battleIdDisplay">— not loaded —</div>
-    <div class="last-refresh" id="lastRefresh"></div>
+  <form class="card" id="form">
+    <h2>Connection</h2>
+    <label for="baseUrl">Base URL</label>
+    <input id="baseUrl" placeholder="https://esportsdata-sg.mobilelegends.com" autocomplete="off" spellcheck="false">
+
+    <label for="venueIds">Venue IDs</label>
+    <textarea id="venueIds" rows="2" placeholder="1001, 1002, 1003" spellcheck="false"></textarea>
+    <div class="hint">Comma, space or newline separated. Up to 50.</div>
+
+    <label for="authKey">Authkey</label>
+    <input id="authKey" type="password" autocomplete="off" spellcheck="false">
+    <div class="hint" id="keyHint"></div>
+
+    <div class="row">
+      <button type="submit" id="save">Save &amp; apply</button>
+      <span id="msg"></span>
+    </div>
+  </form>
+
+  <div class="card">
+    <h2>Venue status</h2>
+    <div id="status" class="empty">Loading…</div>
   </div>
-
-  <div id="errorBar" class="error-bar" style="display:none"></div>
-
-  <div class="controls">
-    <button class="btn btn-secondary" onclick="loadScoreboard()">Scoreboard</button>
-    <button class="btn btn-secondary" onclick="loadEvents()">Events</button>
-    <div class="auto-label" id="autoLabel"></div>
-    <select id="autoInterval" onchange="setAutoRefresh()">
-      <option value="0">Auto: Off</option>
-      <option value="1">Every 1s</option>
-      <option value="2" selected>Every 2s</option>
-      <option value="15">Every 15s</option>
-      <option value="30">Every 30s</option>
-      <option value="60">Every 60s</option>
-    </select>
-  </div>
-
-  <div id="matchInfo" class="match-info" style="display:none">
-    <div class="info-card">
-      <div class="label">Room</div>
-      <div class="value accent" id="infoRoom">—</div>
-    </div>
-    <div class="info-card">
-      <div class="label">Game Time</div>
-      <div class="value gold" id="infoTime">—</div>
-    </div>
-    <div class="info-card">
-      <div class="label">State</div>
-      <div class="value" id="infoState">—</div>
-    </div>
-    <div class="info-card">
-      <div class="label">Patch</div>
-      <div class="value" id="infoPatch">—</div>
-    </div>
-    <div class="info-card">
-      <div class="label">Lord Timer</div>
-      <div class="value" id="infoLord">—</div>
-    </div>
-    <div class="info-card">
-      <div class="label">Gold Lead</div>
-      <div class="value green" id="infoGold">—</div>
-    </div>
-  </div>
-
-  <div id="winnerBanner" style="display:none"></div>
-  <div id="teamsGrid" class="teams-grid" style="display:none"></div>
-  <div id="statePlaceholder" class="state-bar">Waiting for match data…</div>
-
-  <!-- ── EVENTS LOG ── -->
-  <div class="events-section">
-    <div class="events-header">
-      <div class="events-title">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        Events Log
-        <span class="events-count" id="eventsCount"></span>
-      </div>
-      <div class="event-filters">
-        <button class="filter-btn active" data-filter="all" onclick="setEventFilter('all',this)">All</button>
-        <button class="filter-btn" data-filter="kill" onclick="setEventFilter('kill',this)">Kills</button>
-        <button class="filter-btn" data-filter="death" onclick="setEventFilter('death',this)">Deaths</button>
-        <button class="filter-btn" data-filter="item_acquired" onclick="setEventFilter('item_acquired',this)">Items</button>
-        <button class="filter-btn" data-filter="level_up" onclick="setEventFilter('level_up',this)">Levels</button>
-      </div>
-    </div>
-    <div id="eventsLog" class="events-log">
-      <div class="events-empty">No events yet — refresh to load data.</div>
-    </div>
-  </div>
-
-</div>
+</main>
 
 <script>
-const API = window.location.protocol === 'file:' ? 'http://localhost:3000' : window.location.origin;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const say = (text, cls) => { $('msg').textContent = text; $('msg').className = cls || ''; };
 
-let autoTimer = null;
-let currentData = null;
-let allEvents = [];
-let currentEventFilter = 'all';
-let heroNames = {};
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function fmt(n) {
-  if (n == null) return '—';
-  return Number(n).toLocaleString();
+async function loadSettings() {
+  const s = await (await fetch('/api/settings')).json();
+  $('baseUrl').value = s.baseUrl || '';
+  $('venueIds').value = (s.venueIds || []).join(', ');
+  $('authKey').value = '';
+  $('authKey').placeholder = s.authKeySet ? 'Saved (' + s.authKeyHint + ') — leave blank to keep' : 'Paste authkey';
+  $('keyHint').textContent = s.authKeySet ? 'An authkey is saved. Only type here to replace it.' : 'No authkey saved yet.';
 }
 
-function fmtTime(s) {
-  if (s == null) return '—';
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${m}:${sec.toString().padStart(2, '0')}`;
-}
-
-function setStatus(state) {
-  const dot = document.getElementById('statusDot');
-  const txt = document.getElementById('statusText');
-  dot.className = 'status-dot ' + (state === 'live' ? 'live' : state === 'error' ? 'error' : '');
-  txt.textContent = state.toUpperCase();
-  txt.style.color = state === 'live' ? 'var(--green)' : state === 'error' ? 'var(--accent2)' : 'var(--muted)';
-}
-
-function showError(msg) {
-  const el = document.getElementById('errorBar');
-  el.textContent = '⚠ ' + msg;
-  el.style.display = 'block';
-  setTimeout(() => el.style.display = 'none', 6000);
-}
-
-// ── Hero Names ────────────────────────────────────────────────────────────────
-
-async function loadHeroNames() {
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('save').disabled = true; say('Saving…');
   try {
-    const r = await fetch('/heroname/heronames.json');
-    const data = await r.json();
-    data.forEach(h => { heroNames[h.id] = h.name; });
-  } catch(e) {}
-}
+    const r = await fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseUrl: $('baseUrl').value, venueIds: $('venueIds').value, authKey: $('authKey').value }),
+    });
+    const j = await r.json();
+    if (!j.success) throw new Error(j.error || 'Save failed');
+    say('Saved.', 'ok');
+    await loadSettings(); refresh();
+  } catch (err) { say(err.message, 'err'); }
+  $('save').disabled = false;
+});
 
-// ── Item Rendering ────────────────────────────────────────────────────────────
-
-function itemSlotHtml(itemId) {
-  if (!itemId || itemId === 0) {
-    return `<div class="item-slot empty"></div>`;
-  }
-  return `<div class="item-slot"><img src="${API}/item/${itemId}.png" onerror="this.parentElement.classList.add('empty');this.remove()" title="Item ${itemId}"></div>`;
-}
-
-function itemRowHtml(items) {
-  const slots = Array.isArray(items) ? items : [];
-  const padded = [...slots, 0, 0, 0, 0, 0, 0].slice(0, 6);
-  return `<div class="item-row">${padded.map(itemSlotHtml).join('')}</div>`;
-}
-
-// ── Hero Image ────────────────────────────────────────────────────────────────
-
-function heroImgHtml(heroId) {
-  const name = heroNames[heroId] || `Hero ${heroId}`;
-  if (!heroId) {
-    return `<div class="hero-img" style="display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px">?</div>`;
-  }
-  return `<img class="hero-img" src="${API}/square/HERO_${heroId}_KOTAK.png" onerror="this.style.opacity='0.2'" alt="${name}" title="${name}">`;
-}
-
-// ── Refresh & Scoreboard ──────────────────────────────────────────────────────
-
-// The match is switched server-side via GET /api/debug/playing (no button here).
-// The page just keeps polling the scoreboard (see Auto-Refresh below).
-
-async function loadScoreboard() {
+async function refresh() {
   try {
-    const r = await fetch(`${API}/api/scoreboard`);
-    const json = await r.json();
-    if (!json.success) { showError(json.error); return; }
-    currentData = json.data;
-    const idEl = document.getElementById('battleIdDisplay');
-    idEl.textContent = json.battleId || '—';
-    idEl.className = 'battle-id';
-    document.getElementById('lastRefresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
-    renderScoreboard(json.data, json.battleId);
-    setStatus('live');
-  } catch(e) {
-    showError('Failed to load scoreboard');
-    setStatus('error');
-  }
+    const j = await (await fetch('/api/venues')).json();
+    if (!j.venues.length) { $('status').innerHTML = '<span class="empty">No venue IDs set.</span>'; return; }
+    $('status').innerHTML = '<table><tr><th>Venue</th><th>Status</th><th>Last fetch</th></tr>' + j.venues.map((v) => {
+      let pill;
+      if (v.pending) pill = '<span class="pill">waiting…</span>';
+      else if (v.result) pill = '<span class="pill on">OK</span>';
+      else pill = `<span class="pill bad">${esc(v.message || 'error')} (${esc(v.code)})</span>`;
+      return `<tr><td>${esc(v.venueId)}</td><td>${pill}</td><td>${v.fetchedAt ? new Date(v.fetchedAt).toLocaleTimeString() : '—'}</td></tr>`;
+    }).join('') + '</table>';
+  } catch (e) { $('status').innerHTML = '<span class="empty">Server unreachable.</span>'; }
 }
 
-function renderScoreboard(camps, battleId) {
-  if (!camps || !camps.length) {
-    document.getElementById('statePlaceholder').style.display = 'block';
-    return;
-  }
-
-  document.getElementById('statePlaceholder').style.display = 'none';
-
-  fetch(`${API}/api/battledata`)
-    .then(r => r.json())
-    .then(json => { if (json.success) renderMatchInfo(json.data?.data || json.data); })
-    .catch(() => {});
-
-  // Winner banner
-  const winnerBanner = document.getElementById('winnerBanner');
-  const other = (camp) => camps.find(c => c.campId !== camp.campId);
-  const winCamp = camps.find(c => c.score > (other(c)?.score || 0));
-  if (winCamp) {
-    winnerBanner.className = `winner-banner camp${winCamp.campId}`;
-    winnerBanner.textContent = `🏆 ${winCamp.teamName} WIN`;
-    winnerBanner.style.display = 'block';
-  } else {
-    winnerBanner.style.display = 'none';
-  }
-
-  const grid = document.getElementById('teamsGrid');
-  grid.innerHTML = '';
-  grid.style.display = 'grid';
-
-  camps.forEach(camp => {
-    const cls = `camp${camp.campId}`;
-    const panel = document.createElement('div');
-    panel.className = 'team-panel';
-
-    const otherGold = camps.find(c => c.campId !== camp.campId)?.totalGold || 0;
-    const goldDiff = camp.totalGold - otherGold;
-    const goldDiffStr = goldDiff > 0 ? `+${fmt(goldDiff)}` : fmt(goldDiff);
-
-    const playersHtml = camp.players.map(p => `
-      <tr>
-        <td>
-          <div class="player-cell">
-            ${heroImgHtml(p.heroId)}
-            <div class="player-details">
-              <div class="player-name-row">
-                <span class="player-name">${p.name}</span>
-                <span class="${p.isDead ? 'dead-badge' : 'alive-badge'}" title="${p.isDead ? 'Dead' : 'Alive'}"></span>
-              </div>
-              <div class="player-sub">Lv.${p.level} · Pos ${p.position}${heroNames[p.heroId] ? ' · ' + heroNames[p.heroId] : ''}</div>
-              ${itemRowHtml(p.items)}
-            </div>
-          </div>
-        </td>
-        <td>
-          <span class="kda">
-            <span class="k">${p.kills}</span>/<span class="d">${p.deaths}</span>/<span class="a">${p.assists}</span>
-          </span>
-        </td>
-        <td><span class="gold-val">${fmt(p.gold)}</span></td>
-        <td class="col-dmg"><span class="dmg-val">${fmt(p.totalDamageDealt)}</span></td>
-      </tr>
-    `).join('');
-
-    panel.innerHTML = `
-      <div class="team-header ${cls}">
-        <div>
-          <div class="team-name">${camp.teamName}</div>
-          <div style="font-size:11px;color:var(--muted);letter-spacing:1px">${camp.teamShortName}</div>
-        </div>
-        <div class="team-score">${camp.score}</div>
-      </div>
-      <div class="team-stats">
-        <div class="team-stat">🏰 <span>${camp.towers}</span> Towers</div>
-        <div class="team-stat">👹 <span>${camp.lords}</span> Lord</div>
-        <div class="team-stat">🐢 <span>${camp.turtles}</span> Turtle</div>
-        <div class="team-stat">💰 <span>${fmt(camp.totalGold)}</span> Gold</div>
-        <div class="team-stat" style="margin-left:auto;color:${goldDiff >= 0 ? 'var(--green)' : 'var(--accent2)'}">${goldDiffStr} diff</div>
-      </div>
-      <table class="player-table">
-        <thead>
-          <tr>
-            <th>Player / Hero / Items</th>
-            <th>KDA</th>
-            <th>Gold</th>
-            <th class="col-dmg">DMG</th>
-          </tr>
-        </thead>
-        <tbody>${playersHtml}</tbody>
-      </table>
-    `;
-    grid.appendChild(panel);
-  });
-}
-
-function renderMatchInfo(battle) {
-  if (!battle) return;
-  document.getElementById('matchInfo').style.display = 'grid';
-  document.getElementById('infoRoom').textContent = battle.roomname || '—';
-  document.getElementById('infoTime').textContent = fmtTime(battle.game_time);
-  document.getElementById('infoState').textContent = (battle.state || '—').toUpperCase();
-  document.getElementById('infoPatch').textContent = battle.game_patch || '—';
-  document.getElementById('infoLord').textContent = battle.lord_left_time ? fmtTime(battle.lord_left_time) : 'Available';
-  document.getElementById('infoGold').textContent = battle.kill_lord_money_advantage ? fmt(battle.kill_lord_money_advantage) : '—';
-}
-
-// ── Events Log ────────────────────────────────────────────────────────────────
-
-async function loadEvents() {
-  try {
-    const r = await fetch(`${API}/api/events`);
-    const json = await r.json();
-    if (json.success || Array.isArray(json.data)) {
-      allEvents = Array.isArray(json.data) ? json.data : [];
-      renderEvents();
-    }
-  } catch(e) {}
-}
-
-function setEventFilter(filter, btn) {
-  currentEventFilter = filter;
-  document.querySelectorAll('.filter-btn').forEach(b => {
-    b.className = 'filter-btn';
-    if (b === btn) {
-      if (filter === 'all') b.classList.add('active');
-      else if (filter === 'kill') b.classList.add('active-kill');
-      else if (filter === 'death') b.classList.add('active-death');
-      else if (filter === 'item_acquired') b.classList.add('active-item');
-      else if (filter === 'level_up') b.classList.add('active-level');
-    }
-  });
-  renderEvents();
-}
-
-function renderEvents() {
-  const container = document.getElementById('eventsLog');
-  const countEl = document.getElementById('eventsCount');
-
-  let filtered = currentEventFilter === 'all'
-    ? allEvents
-    : allEvents.filter(e => e.type === currentEventFilter);
-
-  const reversed = [...filtered].reverse();
-
-  countEl.textContent = filtered.length > 0 ? `${filtered.length} events` : '';
-
-  if (!reversed.length) {
-    container.innerHTML = '<div class="events-empty">No events yet — refresh to load data.</div>';
-    return;
-  }
-
-  const typeLabel = { kill: 'Kill', death: 'Death', item_acquired: 'Item', level_up: 'Lvl Up' };
-  const badgeCls  = { kill: 'badge-kill', death: 'badge-death', item_acquired: 'badge-item', level_up: 'badge-level' };
-
-  container.innerHTML = reversed.slice(0, 200).map(e => {
-    let desc = '';
-    let extraHtml = '';
-
-    if (e.type === 'kill')          desc = `got a kill (total: ${e.totalKills})`;
-    else if (e.type === 'death')    desc = `was eliminated (total: ${e.totalDeaths})`;
-    else if (e.type === 'level_up') desc = `reached level ${e.level}`;
-    else if (e.type === 'item_acquired') {
-      desc = `bought item`;
-      extraHtml = `<img class="event-item-img" src="${API}/item/${e.itemId}.png" onerror="this.style.display='none'" title="Item ${e.itemId}">`;
-    }
-
-    return `
-      <div class="event-entry camp${e.campId} type-${e.type}">
-        <span class="event-time">${e.gameTimeFormatted || '—'}</span>
-        <span class="event-type-badge ${badgeCls[e.type] || ''}">${typeLabel[e.type] || e.type}</span>
-        <span class="event-team camp${e.campId}">${e.team || ''}</span>
-        <span class="event-player">${e.player}</span>
-        <span class="event-desc">${desc}</span>
-        ${extraHtml}
-      </div>
-    `;
-  }).join('');
-}
-
-// ── Auto-Refresh ──────────────────────────────────────────────────────────────
-
-function setAutoRefresh() {
-  const val = parseInt(document.getElementById('autoInterval').value);
-  clearInterval(autoTimer);
-  autoTimer = null;
-  const label = document.getElementById('autoLabel');
-  if (val > 0) {
-    let busy = false; // skip a tick if the previous one hasn't finished
-    autoTimer = setInterval(async () => {
-      if (busy) return;
-      busy = true;
-      try { await loadScoreboard(); await loadEvents(); } finally { busy = false; }
-    }, val * 1000);
-    label.textContent = `Auto-refreshing every ${val}s`;
-  } else {
-    label.textContent = '';
-  }
-}
-
-// ── Init ──────────────────────────────────────────────────────────────────────
-
-loadHeroNames();
-loadScoreboard();
-loadEvents();
-setAutoRefresh(); // defaults to every 2s
+loadSettings(); refresh(); setInterval(refresh, 3000);
 </script>
 </body>
 </html>

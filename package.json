@@ -2,10 +2,10 @@
   "name": "mlbb-proxy-server",
   "version": "1.0.0",
   "description": "Reverse-engineered MLBB esports API proxy with custom endpoints",
-  "main": "mlbbserver.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node mlbbserver.js",
-    "dev": "nodemon mlbbserver.js"
+    "start": "node server.js",
+    "dev": "nodemon server.js"
   },
   "engines": { "node": ">=18" },
   "dependencies": {

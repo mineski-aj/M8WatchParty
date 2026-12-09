@@ -1,3 +1,3 @@
 #!/bin/bash
 cd "$(dirname "$0")"
-node mlbbserver.js
+node server.js
